@@ -1,153 +1,112 @@
-
-import { useState, useEffect } from 'react';
-import Navbar from "../components/common/Navbar";
-import { useEmployees } from '../context/EmployeeContext';
-import { useAuth } from '../context/AuthContext';
-import { useAttendance } from '../context/AttendanceContext';
-import { useAlert } from '../context/AlertContext';
-import { useConfirm } from '../context/ConfirmContext';
-import { useRouter } from 'next/router';
-import EmployeeForm from '../components/employees/EmployeeForm';
-import EmployeeList from '../components/employees/EmployeeList';
-import CheckInOut from '../components/attendance/CheckInOut';
-import { FiUsers } from 'react-icons/fi';
+import { useEffect, useRef, useState } from 'react';
+import { useAuth } from '../auth';
+import Badge from '../components/Badge';
+import Layout from '../components/Layout';
+import { money, ROLES } from '../format';
+import { useLoad } from '../useLoad';
 
 export default function Employees() {
-    const { currentUser, logout, loading } = useAuth();
-    const { employees, addEmployee, updateEmployee, deleteEmployee } = useEmployees();
-    const { markAttendance, currentAttendanceStatus } = useAttendance();
-    const { showAlert } = useAlert();
-    const { showConfirm } = useConfirm();
-    const router = useRouter();
+  const [editing, setEditing] = useState(null); // a person, or {} for a new one
+  return (
+    <Layout title="People" managers action={<button className="main" onClick={() => setEditing({})}>Add a person</button>}>
+      <People editing={editing} setEditing={setEditing} />
+    </Layout>
+  );
+}
 
-    const [isEditing, setIsEditing] = useState(null);
-    const [initialData, setInitialData] = useState(null);
+function People({ editing, setEditing }) {
+  const { user } = useAuth();
+  const [typed, setTyped] = useState('');
+  const [search, setSearch] = useState('');
+  const [page, setPage] = useState(0);
+  const { data, error, reload } = useLoad(`/api/employees?search=${encodeURIComponent(search)}&page=${page}`);
 
-    useEffect(() => {
-        if (!loading && !currentUser) {
-            router.push('/');
-        }
-    }, [currentUser, router, loading]);
+  // Waits until the typing stops, so that not every letter asks the server
+  useEffect(() => {
+    const timer = setTimeout(() => { setSearch(typed); setPage(0); }, 300);
+    return () => clearTimeout(timer);
+  }, [typed]);
 
-    if (loading) return <div className="min-h-screen flex items-center justify-center bg-gray-50 dark:bg-zinc-900 border-zinc-200 dark:border-zinc-800 text-zinc-500 font-medium">Loading...</div>;
-    if (!currentUser) return null;
-
-    const handleSubmit = (formData) => {
-        if (isEditing) {
-            updateEmployee(isEditing, formData);
-            setIsEditing(null);
-            setInitialData(null);
-            showAlert('Employee updated successfully!', 'success');
-        } else {
-            addEmployee(formData);
-            showAlert('Employee added successfully!', 'success');
-        }
-    };
-
-    const handleEdit = (emp) => {
-        setIsEditing(emp.id);
-        setInitialData(emp);
-    };
-
-    const handleDelete = async (id) => {
-        const confirmed = await showConfirm(
-            'Delete Employee?',
-            'Are you sure you want to delete this employee? This action cannot be undone.'
-        );
-
-        if (confirmed) {
-            deleteEmployee(id);
-            showAlert('Employee deleted successfully!', 'success');
-        }
-    };
-
-    const handleLogout = () => {
-        logout();
-        router.push('/');
-    };
-
-    const isAdmin = currentUser.role === 'Admin';
-    const isHR = currentUser.role === 'HR';
-    const isEmployee = currentUser.role === 'Employee';
-
-    return (
-        <div className="min-h-screen bg-gray-50 dark:bg-zinc-900 pb-12 transition-colors duration-300">
-            <Navbar />
-            <div className="container mx-auto p-4 md:p-6 max-w-7xl">
-
-                {/* --- HEADER / USER INFO --- */}
-                <header className="mb-8 flex flex-col md:flex-row justify-between items-start md:items-end bg-white dark:bg-zinc-800 p-6 rounded-xl shadow-sm border border-gray-100 dark:border-zinc-700 transition-colors duration-300">
-                    <div>
-                        <div className="text-sm text-gray-400 dark:text-zinc-500 font-medium mb-1">WELCOME BACK</div>
-                        <h1 className="text-3xl font-bold text-gray-900 dark:text-white mb-3">{currentUser.name}</h1>
-                        <div className="flex flex-wrap gap-3 text-sm font-medium">
-                            <span className="bg-gray-100 dark:bg-zinc-700 text-gray-600 dark:text-zinc-300 px-3 py-1 rounded-md border border-gray-200 dark:border-zinc-600">ID: {currentUser.id}</span>
-                            <span className={`px-3 py-1 rounded-md border ${isAdmin ? 'bg-purple-50 dark:bg-purple-900/30 text-purple-700 dark:text-purple-300 border-purple-100 dark:border-purple-800' :
-                                isHR ? 'bg-orange-50 dark:bg-orange-900/30 text-orange-700 dark:text-orange-300 border-orange-100 dark:border-orange-800' :
-                                    'bg-blue-50 dark:bg-blue-900/30 text-blue-700 dark:text-blue-300 border-blue-100 dark:border-blue-800'
-                                }`}>Role: {currentUser.role}</span>
-
-                            {!isAdmin && !isHR && (
-                                <>
-                                    <span className="bg-green-50 dark:bg-green-900/30 text-green-700 dark:text-green-300 px-3 py-1 rounded-md border border-green-100 dark:border-green-800">Dept: {currentUser.department}</span>
-                                    <span className="bg-yellow-50 dark:bg-yellow-900/30 text-yellow-700 dark:text-yellow-300 px-3 py-1 rounded-md border border-yellow-100 dark:border-yellow-800">Salary: ₹{currentUser.salary}</span>
-                                </>
-                            )}
-                        </div>
-                    </div>
-                    <div className="mt-6 md:mt-0 flex flex-col items-end">
-                        <button
-                            onClick={handleLogout}
-                            className="flex items-center gap-2 px-4 py-2 bg-red-50 dark:bg-red-900/20 text-red-600 dark:text-red-400 hover:bg-red-100 dark:hover:bg-red-900/30 rounded-lg transition-colors font-medium border border-red-100 dark:border-red-900/50"
-                        >
-                            Logout
-                        </button>
-                    </div>
-                </header>
-
-                <div className="grid grid-cols-1 lg:grid-cols-3 gap-8">
-                    {/* --- LEFT COLUMN: MANAGEMENT (Admin & HR) --- */}
-                    {(isAdmin || isHR) && (
-                        <div className="lg:col-span-3 space-y-8">
-                            <div className="bg-white dark:bg-zinc-800 p-6 rounded-xl shadow-sm border border-gray-100 dark:border-zinc-700 transition-colors duration-300">
-                                <div className="flex justify-between items-center mb-6">
-                                    <h2 className="text-xl font-bold text-gray-800 dark:text-white flex items-center gap-2">
-                                        <FiUsers className="text-2xl" /> <span>Employee Management</span>
-                                    </h2>
-                                    <span className="bg-gray-100 dark:bg-zinc-700 text-gray-500 dark:text-zinc-400 text-xs px-2 py-1 rounded">Admin & HR Access</span>
-                                </div>
-
-                                <EmployeeForm
-                                    onSubmit={handleSubmit}
-                                    isEditing={isEditing}
-                                    initialData={initialData}
-                                    onCancel={() => { setIsEditing(null); setInitialData(null); }}
-                                />
-
-                                <EmployeeList
-                                    employees={employees.filter(e => e.role === 'Employee')}
-                                    onEdit={handleEdit}
-                                    onDelete={handleDelete}
-                                />
-                            </div>
-                        </div>
-                    )}
-
-                    {/* --- RIGHT COLUMN: NFC ATTENDANCE (Employee ONLY) --- */}
-                    {isEmployee && (
-                        <div className="lg:col-span-1 lg:col-start-2">
-                            <div className="sticky top-6">
-                                <CheckInOut
-                                    status={currentAttendanceStatus}
-                                    onCheckIn={() => markAttendance('Check In')}
-                                    onCheckOut={() => markAttendance('Check Out')}
-                                    nfcId={currentUser.nfc}
-                                />
-                            </div>
-                        </div>
-                    )}
-                </div>
-            </div>
+  const canEdit = (person) => user.role === 'ADMIN' || person.role === 'EMPLOYEE';
+  return (
+    <>
+      <input className="search" aria-label="Search people" placeholder="Search by name, ID or department" maxLength="80"
+        value={typed} onChange={(e) => setTyped(e.target.value)} />
+      {error && <p className="error" role="alert">{error}</p>}
+      {data?.total === 0 && <p>Nobody matches “{search}”.</p>}
+      <div className="wall">
+        {data?.employees.map((p) => (
+          <Badge key={p.id} person={p}>
+            <span className="salary">{money(p.monthlySalary)} a month</span>
+            {canEdit(p) && <button onClick={() => setEditing(p)}>Edit</button>}
+          </Badge>
+        ))}
+      </div>
+      {data?.totalPages > 1 && (
+        <div className="row">
+          <button disabled={page === 0} onClick={() => setPage(page - 1)}>Previous</button>
+          <span>Page {page + 1} of {data.totalPages}</span>
+          <button disabled={page + 1 >= data.totalPages} onClick={() => setPage(page + 1)}>Next</button>
         </div>
-    );
+      )}
+      {editing && <PersonDialog key={editing.id ?? 'new'} person={editing} onClose={(changed) => { setEditing(null); if (changed) reload(); }} />}
+    </>
+  );
+}
+
+function PersonDialog({ person, onClose }) {
+  const { user, call } = useAuth();
+  const isNew = !person.id;
+  const dialog = useRef(null);
+  const [form, setForm] = useState({
+    code: '', password: '', name: person.name ?? '', department: person.department ?? '',
+    role: person.role ?? 'EMPLOYEE', monthlySalary: person.monthlySalary ?? '',
+  });
+  const [sure, setSure] = useState(false);
+  const [error, setError] = useState('');
+  const set = (key) => (e) => setForm({ ...form, [key]: e.target.value });
+
+  useEffect(() => { dialog.current.showModal(); }, []);
+
+  async function send(path, options) {
+    setError('');
+    try {
+      await call(path, options);
+      onClose(true);
+    } catch (e) {
+      setError(e.message);
+    }
+  }
+  function save(e) {
+    e.preventDefault();
+    const { code, password, ...rest } = form;
+    const details = { ...rest, monthlySalary: Number(rest.monthlySalary) };
+    if (isNew) send('/api/employees', { method: 'POST', json: { code, password, details } });
+    else send(`/api/employees/${person.id}`, { method: 'PUT', json: details });
+  }
+
+  const roles = user.role === 'ADMIN' ? Object.keys(ROLES) : ['EMPLOYEE'];
+  return (
+    <dialog ref={dialog} onClose={() => onClose(false)} aria-labelledby="dialog-title">
+      <form onSubmit={save}>
+        <h2 id="dialog-title">{isNew ? 'Add a person' : `Edit ${person.name}`}</h2>
+        {isNew && <label>Employee ID<input required pattern="[A-Za-z]{2,5}[0-9]{1,6}" title="Letters, then numbers, like EMP009" placeholder="EMP009" value={form.code} onChange={set('code')} /></label>}
+        {isNew && <label>First password, at least 8 letters<input required type="password" autoComplete="new-password" minLength="8" maxLength="72" value={form.password} onChange={set('password')} /></label>}
+        <label>Name<input required maxLength="80" value={form.name} onChange={set('name')} /></label>
+        <label>Department<input required maxLength="50" value={form.department} onChange={set('department')} /></label>
+        <label>Role<select value={form.role} onChange={set('role')}>{roles.map((r) => <option key={r} value={r}>{ROLES[r]}</option>)}</select></label>
+        <label>Monthly salary in rupees<input required type="number" min="0" max="99999999" step="0.01" value={form.monthlySalary} onChange={set('monthlySalary')} /></label>
+        {error && <p className="error" role="alert">{error}</p>}
+        <div className="row">
+          <button className="main">Save</button>
+          <button type="button" onClick={() => dialog.current.close()}>Cancel</button>
+          {!isNew && person.code !== user.code && (
+            <button type="button" className="danger" onClick={() => (sure ? send(`/api/employees/${person.id}`, { method: 'DELETE' }) : setSure(true))}>
+              {sure ? 'Yes, remove' : 'Remove'}
+            </button>
+          )}
+        </div>
+      </form>
+    </dialog>
+  );
 }

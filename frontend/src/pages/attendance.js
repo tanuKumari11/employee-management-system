@@ -1,92 +1,83 @@
-
-import { useState, useEffect } from 'react';
-import Navbar from "../components/common/Navbar";
-import { useAuth } from '../context/AuthContext';
-import { useEmployees } from '../context/EmployeeContext';
-import { useAttendance } from '../context/AttendanceContext';
-import { useRouter } from 'next/router';
-import AttendanceTable from '../components/attendance/AttendanceTable';
+import { useState } from 'react';
+import { useAuth } from '../auth';
+import CardReader from '../components/CardReader';
+import Layout from '../components/Layout';
+import { day, hours, monthName, time, today } from '../format';
+import { useLoad } from '../useLoad';
 
 export default function Attendance() {
-    const { currentUser, loading: authLoading } = useAuth();
-    const { employees } = useEmployees();
-    const { attendanceHistory } = useAttendance();
-    const router = useRouter();
+  const [month, setMonth] = useState(() => today().slice(0, 7));
+  const picker = (
+    <label className="month">Month
+      <input type="month" value={month} max={today().slice(0, 7)} onChange={(e) => e.target.value && setMonth(e.target.value)} />
+    </label>
+  );
+  return <Layout title="Attendance" action={picker}><Content month={month} /></Layout>;
+}
 
-    const [filterDate, setFilterDate] = useState('');
-    const [filterEmp, setFilterEmp] = useState('');
+function Content({ month }) {
+  const { user } = useAuth();
+  const { data, error, reload } = useLoad(`/api/attendance?month=${month}`);
+  const own = data?.filter((a) => a.code === user.code) ?? [];
+  return (
+    <>
+      <div className="split">
+        <CardReader onTap={reload} />
+        <Calendar month={month} days={own} />
+      </div>
+      {error && <p className="error" role="alert">{error}</p>}
+      {user.role !== 'EMPLOYEE' && data && <Register month={month} records={data} />}
+    </>
+  );
+}
 
-    useEffect(() => {
-        if (!authLoading && !currentUser) {
-            router.push('/');
-        }
-    }, [currentUser, router, authLoading]);
+/** A month of the person's own days. A filled day is a day at work. */
+function Calendar({ month, days }) {
+  const [year, number] = month.split('-').map(Number);
+  const length = new Date(year, number, 0).getDate();
+  const blanks = (new Date(year, number - 1, 1).getDay() + 6) % 7; // weeks start on Monday
+  const byDate = new Map(days.map((d) => [Number(d.date.slice(8)), d]));
+  return (
+    <section className="panel">
+      <h2>You were in on {days.length} {days.length === 1 ? 'day' : 'days'}</h2>
+      <div className="calendar">
+        {['M', 'T', 'W', 'T', 'F', 'S', 'S'].map((letter, i) => <b key={i} aria-hidden="true">{letter}</b>)}
+        {Array.from({ length: blanks }, (_, i) => <span key={`blank${i}`} />)}
+        {Array.from({ length }, (_, i) => i + 1).map((n) => {
+          const d = byDate.get(n);
+          return <span key={n} className={d ? 'worked' : 'day'} title={d && `${time(d.checkIn)} to ${time(d.checkOut)}`}>{n}<span className="hidden">{d ? ' present' : ''}</span></span>;
+        })}
+      </div>
+    </section>
+  );
+}
 
-    if (authLoading) return <div className="min-h-screen flex items-center justify-center bg-gray-50 dark:bg-zinc-900 text-zinc-500 font-medium">Loading...</div>;
-    if (!currentUser) return null;
+const SHOWN = 60;
 
-    const isAdminOrHR = currentUser.role === 'Admin' || currentUser.role === 'HR';
-
-    // Filter logic
-    const filteredHistory = attendanceHistory.filter(record => {
-        // Direct string comparison works because both are YYYY-MM-DD
-        const matchDate = filterDate ? record.date === filterDate : true;
-
-        if (isAdminOrHR) {
-            // Find the employee associated with this record
-            const employee = employees.find(e => e.id === record.empId);
-            // Only show records for regular Employees (not other Admins or HRs)
-            const isEmployeeRole = employee?.role === 'Employee';
-
-            const matchEmp = filterEmp ? record.empId.includes(filterEmp) : true;
-            return matchDate && matchEmp && isEmployeeRole;
-        } else {
-            // Employee only sees their own
-            return record.empId === currentUser.id && matchDate;
-        }
-    }).sort((a, b) => new Date(b.date) - new Date(a.date));
-
-    return (
-        <div className="min-h-screen bg-gray-50 dark:bg-zinc-900 pb-12 transition-colors duration-300">
-            <Navbar />
-            <div className="container mx-auto p-4 md:p-6 max-w-7xl">
-                <header className="mb-8 flex flex-col md:flex-row justify-between items-start md:items-end">
-                    <div>
-                        <h1 className="text-3xl font-bold text-gray-900 dark:text-white mb-2">Attendance History</h1>
-                        <p className="text-gray-500 dark:text-zinc-400">View and track daily attendance records.</p>
-                    </div>
-                </header>
-
-                {/* Filters */}
-                <div className="bg-white dark:bg-zinc-800 p-4 rounded-xl shadow-sm border border-gray-100 dark:border-zinc-700 mb-6 flex flex-wrap gap-4 items-center">
-                    <div className="flex flex-col">
-                        <label className="text-xs font-bold text-gray-400 dark:text-zinc-500 uppercase mb-1">Filter by Date</label>
-                        <input
-                            type="date"
-                            className="border border-gray-200 dark:border-zinc-600 bg-white dark:bg-zinc-900 text-gray-900 dark:text-white rounded-lg p-2 text-sm focus:ring-2 focus:ring-blue-500 outline-none"
-                            onChange={(e) => setFilterDate(e.target.value)}
-                        />
-                    </div>
-                    {isAdminOrHR && (
-                        <div className="flex flex-col">
-                            <label className="text-xs font-bold text-gray-400 dark:text-zinc-500 uppercase mb-1">Filter by Employee ID</label>
-                            <input
-                                type="text"
-                                placeholder="e.g. EMP003"
-                                className="border border-gray-200 dark:border-zinc-600 bg-white dark:bg-zinc-900 text-gray-900 dark:text-white rounded-lg p-2 text-sm focus:ring-2 focus:ring-blue-500 outline-none w-48 placeholder-gray-400 dark:placeholder-zinc-500"
-                                onChange={(e) => setFilterEmp(e.target.value)}
-                            />
-                        </div>
-                    )}
-                    <div className="ml-auto">
-                        <span className="text-sm font-medium text-gray-500 dark:text-zinc-400">
-                            Showing {filteredHistory.length} records
-                        </span>
-                    </div>
-                </div>
-
-                <AttendanceTable history={filteredHistory} employees={employees} />
-            </div>
-        </div>
-    );
+function Register({ month, records }) {
+  const [search, setSearch] = useState('');
+  const text = search.trim().toLowerCase();
+  const found = records.filter((r) => `${r.name} ${r.code}`.toLowerCase().includes(text));
+  return (
+    <section className="panel">
+      <div className="panel-head">
+        <h2>Everyone in {monthName(month)}</h2>
+        <input aria-label="Search a person" placeholder="Search a person" value={search} onChange={(e) => setSearch(e.target.value)} />
+      </div>
+      {found.length === 0 ? <p>No attendance found.</p> : (
+        <table>
+          <thead><tr><th>Day</th><th>Person</th><th>In</th><th>Out</th><th>Worked</th></tr></thead>
+          <tbody>
+            {found.slice(0, SHOWN).map((r) => (
+              <tr key={r.id}>
+                <td data-label="Day">{day(r.date)}</td><td data-label="Person"><b>{r.name}</b> <small>{r.code}</small></td>
+                <td data-label="In">{time(r.checkIn)}</td><td data-label="Out">{time(r.checkOut)}</td><td data-label="Worked">{hours(r.minutesWorked)}</td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      )}
+      {found.length > SHOWN && <p className="quiet">Showing the newest {SHOWN} of {found.length}. Search to see less.</p>}
+    </section>
+  );
 }

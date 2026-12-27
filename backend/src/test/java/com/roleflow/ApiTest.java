@@ -108,7 +108,7 @@ class ApiTest {
             assertTrue(text.contains("Rohit Gupta") && text.contains("Net salary"), text);
         }
         for (JsonNode slip : read("/api/payroll/" + THIS_MONTH.minusMonths(1), "HR")) {
-            if (slip.get("id").asLong() != own) {
+            if (!slip.get("code").asText().equals("EMP001")) {
                 mvc.perform(get("/api/payslips/" + slip.get("id").asLong() + "/pdf").header(AUTH, user))
                         .andExpect(status().isNotFound());
             }

@@ -38,8 +38,7 @@ function Company({ company }) {
         <ul className="days">
           {lastDays.map((d) => (
             <li key={d.date} title={`${day(d.date)}: ${d.people}`}>
-              <b>{d.people || ''}</b>
-              <i style={{ height: `${(d.people / most) * 100}%` }} />
+              <i style={{ height: `${(d.people / most) * 100}%` }}><b>{d.people || ''}</b></i>
               <span>{new Date(`${d.date}T00:00`).getDate()}</span>
             </li>
           ))}

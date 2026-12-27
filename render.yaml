@@ -1,0 +1,38 @@
+# Render reads this file: New > Blueprint > choose this repo
+services:
+  - type: web
+    name: roleflow-tanu-api
+    runtime: docker
+    plan: free
+    region: singapore
+    dockerfilePath: ./backend/Dockerfile
+    dockerContext: ./backend
+    healthCheckPath: /api/health
+    envVars:
+      - key: JWT_SECRET
+        generateValue: true
+      # Render asks for these three values. They are never stored in Git.
+      - key: DB_URL
+        sync: false
+      - key: DB_USER
+        sync: false
+      - key: DB_PASSWORD
+        sync: false
+      # This is a public demo: ALL DATA in the database is deleted at every start and replaced with samples
+      - key: DEMO_ENABLED
+        value: "true"
+      # Only this website may call the API from a browser
+      - key: FRONTEND_URL
+        value: https://roleflow-tanu.onrender.com
+
+  - type: web
+    name: roleflow-tanu
+    runtime: static
+    rootDir: frontend
+    buildCommand: npm ci && npm run build
+    staticPublishPath: ./out
+    envVars:
+      - key: NODE_VERSION
+        value: "22"
+      - key: NEXT_PUBLIC_API_URL
+        value: https://roleflow-tanu-api.onrender.com

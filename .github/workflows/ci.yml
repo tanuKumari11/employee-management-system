@@ -36,5 +36,25 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: 22
-      - run: npm ci && npm run build
+      - run: npm ci && npm run lint && npm run build
+        working-directory: frontend
+
+  # The real website in a real browser, with the real backend
+  browser:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Start the backend with sample data
+        run: |
+          docker build -t roleflow backend
+          docker run -d -p 8080:8080 roleflow
+          curl -sf --retry 30 --retry-delay 2 --retry-all-errors http://localhost:8080/api/health
+      - run: |
+          npm ci
+          npm run build
+          npx playwright install --with-deps chromium
+          npm run e2e
         working-directory: frontend

@@ -49,12 +49,13 @@ function People({ editing, setEditing }) {
           <button disabled={page + 1 >= data.totalPages} onClick={() => setPage(page + 1)}>Next</button>
         </div>
       )}
-      {editing && <PersonDialog key={editing.id ?? 'new'} person={editing} onClose={(changed) => { setEditing(null); if (changed) reload(); }} />}
+      {editing && <PersonDialog key={editing.id ?? 'new'} person={editing} onClose={() => setEditing(null)}
+        onSaved={(newCode) => { if (newCode) setTyped(newCode); reload(); }} />}
     </>
   );
 }
 
-function PersonDialog({ person, onClose }) {
+function PersonDialog({ person, onClose, onSaved }) {
   const { user, call } = useAuth();
   const isNew = !person.id;
   const dialog = useRef(null);
@@ -72,7 +73,8 @@ function PersonDialog({ person, onClose }) {
     setError('');
     try {
       await call(path, options);
-      onClose(true);
+      onSaved(isNew ? form.code : ''); // a new person may be on another page, so show their card
+      onClose();
     } catch (e) {
       setError(e.message);
     }
@@ -87,7 +89,7 @@ function PersonDialog({ person, onClose }) {
 
   const roles = user.role === 'ADMIN' ? Object.keys(ROLES) : ['EMPLOYEE'];
   return (
-    <dialog ref={dialog} onClose={() => onClose(false)} aria-labelledby="dialog-title">
+    <dialog ref={dialog} onClose={onClose} aria-labelledby="dialog-title">
       <form onSubmit={save}>
         <h2 id="dialog-title">{isNew ? 'Add a person' : `Edit ${person.name}`}</h2>
         {isNew && <label>Employee ID<input required pattern="[A-Za-z]{2,5}[0-9]{1,6}" title="Letters, then numbers, like EMP009" placeholder="EMP009" value={form.code} onChange={set('code')} /></label>}

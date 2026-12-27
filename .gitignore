@@ -8,3 +8,5 @@ out/
 .vscode/
 *.iml
 .DS_Store
+test-results/
+playwright-report/

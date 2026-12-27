@@ -90,8 +90,8 @@ function NewTask({ onAdd }) {
       <label className="wide">New task<input required maxLength="120" value={form.title} onChange={set('title')} placeholder="What needs to be done?" /></label>
       <label>For
         <input required list="people" value={who} onChange={(e) => setWho(e.target.value)} placeholder="Name or ID" />
-        <datalist id="people">{data?.employees.map((p) => <option key={p.id} value={p.code}>{p.name}</option>)}</datalist>
       </label>
+      <datalist id="people">{data?.employees.map((p) => <option key={p.id} value={p.code}>{p.name}</option>)}</datalist>
       <label>Due<input required type="date" min={today()} value={form.dueDate} onChange={set('dueDate')} /></label>
       <label>Priority
         <select value={form.priority} onChange={set('priority')}><option value="LOW">Low</option><option value="NORMAL">Normal</option><option value="HIGH">High</option></select>

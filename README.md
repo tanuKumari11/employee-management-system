@@ -1,183 +1,68 @@
-📌 Overview
+# Role Flow
 
-This project is a **Basic Employee Management System (EMS)** built to demonstrate practical understanding of
-modern frontend development concepts using **React (Next.js)**.
+An employee management system built like an office ID card: tap in, move your tasks, and get paid for the days you worked. Admin, HR and employees each see only what their role allows.
 
-The application focuses on real-world HR workflows such as employee management, attendance tracking,
-payroll calculation, and task management, with an emphasis on clean architecture and scalable UI design.
+**Java 21 · Spring Boot 3 · Spring Security · JWT · Hibernate · MySQL · JUnit 5 · Docker · GitHub Actions · Next.js**
 
+![The login page with three ID cards](docs/login.png)
+![The admin's page for today](docs/dashboard.png)
 
-🎯 Project Goals
-The objective of this project is to design and implement a functional Employee Management System that showcases:
+## What it does
 
-- Component-based frontend architecture
-- Role-based access control
-- Business logic implementation (attendance & payroll)
-- Clean, maintainable, and readable code structure
+| Part | Details |
+|---|---|
+| Attendance | One tap checks in, the next one checks out. A database rule allows one record per person per day. |
+| Payroll | Net salary = monthly salary / 30 × days present. Running a month again corrects the slips and never pays twice. |
+| Payslips | PDF for every slip. Employees can only download their own. |
+| Tasks | A board with drag and drop, priorities and late tasks. |
+| People | Search, pages, add, edit and remove. HR can manage employees, but not other HR or admins. |
+| Login | BCrypt passwords, JWT, and at most 10 tries a minute from one address. |
 
-🧩 Key Features
-👤 User Roles
+The card reader is simulated with a button. No real RFID hardware is connected.
 
-Admin
+## Run it
 
-HR
+You need Java 21, Maven and Node 22. No database is needed: without settings it starts with sample data in memory.
 
-Employee
+```
+cd backend
+mvn spring-boot:run
+```
 
-Each role has controlled access to features based on responsibilities.
+In a second terminal:
 
-🧑‍💼 Employee Management
-
-(Admin / HR)
-
-Add, update, and remove employees
-
-View complete employee directory
-
-Employee Attributes:
-
-Name
-
-Employee ID
-
-Department
-
-Role
-
-Monthly Salary
-
-RFID / NFC ID
-
-🕒 Attendance Management
-
-RFID / NFC-based attendance simulation
-
-Employee check-in / check-out
-
-Timestamp-based attendance logs
-
-Attendance history tracking
-
-RFID/NFC functionality is simulated to reflect real-world attendance systems without hardware dependency.
-
-💰 Payroll Management
-
-Monthly payroll calculation
-
-Attendance-based salary computation
-
-Payroll summary generation
-
-Downloadable Monthly Payroll Report (PDF)
-
-Salary Formula:
-
-Per Day Salary = Monthly Salary / 30
-
-Net Salary = Per Day Salary × Days Present
-
-📋 Task Management
-
-(Admin / HR)
-
-Assign tasks to employees
-
-Track task progress
-
-(Employee)
-
-View assigned tasks
-
-Update task status (Open / In Progress / Completed)
-
-🛠 Tech Stack
-
-Next.js (React – Pages Router)
-
-JavaScript
-
-Context API (Global State Management)
-
-LocalStorage (Client-side persistence)
-
-jsPDF (PDF generation)
-
-Tailwind CSS
-
-🏗 Architecture & Design
-
-Modular component-based structure
-
-Context API for shared application state
-
-Clear separation of concerns
-
-Frontend-focused architecture emphasizing logic and usability
-
-This project is intentionally frontend-driven to highlight UI logic and state handling.
-
-🔐 Authentication & Authorization
-
-Authentication is role-based and simulated
-
-No password storage or real authentication flow
-
-UI-level access restrictions implemented per role
-
-This approach keeps the system simple while demonstrating authorization logic.
-
-📄 Payroll PDF Report
-
-Generated payroll reports include:
-
-Employee details
-
-Attendance summary
-
-Salary breakdown
-
-Net payable amount
-
-Reports are downloadable in PDF format.
-
-🚀 Getting Started
-1. Clone Repository
-git clone https://github.com/your-username/employee-management-system.git
-cd employee-management-system
-
-2. Install Dependencies
+```
+cd frontend
 npm install
-
-3. Run Locally
 npm run dev
+```
 
+Open http://localhost:3000 and pick a card. The API documentation is at http://localhost:8080/swagger-ui.html.
 
-Open in browser:
+## Settings
 
-http://localhost:3000
+| Variable | Meaning |
+|---|---|
+| `DB_URL`, `DB_USER`, `DB_PASSWORD` | MySQL connection. Empty means an in-memory database. |
+| `JWT_SECRET` | At least 32 characters |
+| `ADMIN_PASSWORD` | Creates the first admin, `AD001`, in an empty database |
+| `DEMO_ENABLED` | `true` **deletes all data at every start** and adds samples |
+| `FRONTEND_URL` | The website that may call the API |
+| `NEXT_PUBLIC_API_URL` | Used by the frontend to find the API |
 
-📌 Limitations
+## Tests
 
-Backend and database are not integrated
+`mvn verify` in `backend` runs 25 tests. They cover the salary rules, check-in and check-out, roles and the whole API. The API tests run twice, on H2 and on a real MySQL started by Testcontainers (needs Docker). `npm run e2e` in `frontend` clicks through the real website with the real backend. GitHub Actions runs everything for each pull request.
 
-Authentication is simulated
+## Design choices
 
-Payroll logic is simplified
+- **Money is `BigDecimal`** and is multiplied before it is divided, so no paise are lost.
+- **A payslip keeps a copy of the salary**, so a later raise does not change old slips.
+- **Payroll is one transaction**: either everybody gets a slip or nobody does.
+- **Removed people stay in the database** as inactive, because old payslips still need them.
 
-Designed as a functional prototype, not production HRMS
+## Not included yet
 
-🔮 Future Enhancements
+Leave requests, tax and PF, and real card readers.
 
-Backend integration (Node.js / MongoDB)
-
-Secure authentication (JWT)
-
-Real RFID/NFC hardware integration
-
-Advanced payroll rules
-
-Enhanced validations and UI/UX
-
-👩‍💻 Developer
-
-Tanu Kumari
+Guides in Hinglish: [deploy](docs/DEPLOY.md), [understand the code](docs/SEEKHO.md), [add the leave module](docs/LEAVE-MODULE.md).
